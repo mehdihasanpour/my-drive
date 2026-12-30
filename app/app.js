@@ -434,15 +434,30 @@ $('note').oncancel = (event) => { event.preventDefault(); closeNote(); };
 function uploadFiles(files, parent) {
   return run('در حال آپلود…', async () => {
     if (!vault) throw new Error('برنامه قفل شده است. باز کن و دوباره فایل را انتخاب کن.');
+    const skipped = [];
     for (const [i, file] of files.entries()) {
-      toast(`در حال آپلود ${num(i + 1)} از ${num(files.length)}…`, { sticky: true });
+      const uploading = `در حال آپلود ${num(i + 1)} از ${num(files.length)}…`;
+      toast(uploading, { sticky: true });
       progress(i / files.length);
       if (file.size > MAX_BYTES) throw new Error(`«${file.name}» بزرگ‌تر از ۲۰ مگابایت است.`);
       const bytes = new Uint8Array(await file.arrayBuffer());
+      if (file.type.startsWith('image/')) {
+        const same = await vault.findDuplicate(bytes, (n, total) => toast(`بررسی عکس‌های قبلی: ${num(n)} از ${num(total)}…`, { sticky: true }));
+        if (same) {
+          const where = vault.index.items[same.parent]?.name ?? 'خانه';
+          skipped.push(`«${file.name}» از قبل آپلود شده است (پوشه‌ی ${where}، با نام «${same.name}»).`);
+          continue;
+        }
+        toast(uploading, { sticky: true });
+      }
       await vault.addFile({ name: file.name, mime: file.type, bytes, thumb: await makeThumb(file) }, parent);
       render();
     }
-    return 'آپلود شد.';
+    if (!skipped.length) return 'آپلود شد.';
+    render();
+    const done = files.length - skipped.length;
+    const message = skipped.length === 1 ? skipped[0] : `${num(skipped.length)} عکس از قبل آپلود شده بود.`;
+    throw new Error(done ? `${message} ${num(done)} فایل دیگر آپلود شد.` : message);
   });
 }
 

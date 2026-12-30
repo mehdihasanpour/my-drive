@@ -6,6 +6,12 @@ const LEGACY_NAME = 'index.bin'; // encrypted list of the first version
 
 const enc = new TextEncoder();
 
+// SHA-256 of the content: equal files give equal text, whatever their names are.
+const fingerprint = async (bytes) =>
+  Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) => b.toString(16).padStart(2, '0')).join('');
+
+const isPhoto = (item) => item.type === 'file' && item.mime?.startsWith('image/');
+
 export class Vault {
   // legacyPassword is needed only to convert data of the first version.
   constructor(tg, legacyPassword) {
@@ -127,6 +133,32 @@ export class Vault {
 
   addFolder(name, parent) { return this.add({ type: 'folder', name, parent }); }
 
+  // Returns the saved photo with the same content as `bytes`, or null.
+  // Older photos have no fingerprint yet, so each one is downloaded once to make it.
+  async findDuplicate(bytes, onProgress = () => {}) {
+    await this.open(); // another device may have added it
+    const missing = Object.values(this.index.items).filter((i) => isPhoto(i) && !i.hash);
+    let made = {};
+    const keep = async () => {
+      const batch = made;
+      made = {};
+      if (Object.keys(batch).length) await this.update((items) => {
+        for (const [id, hash] of Object.entries(batch)) if (items[id]) items[id].hash = hash;
+      });
+    };
+    for (const [n, { id }] of missing.entries()) {
+      onProgress(n + 1, missing.length);
+      // A photo that cannot be read now is tried again on the next upload.
+      const content = await this.readFile(id).catch(() => null);
+      if (content) made[id] = await fingerprint(content);
+      // Saved in steps, so closing the app does not lose the work.
+      if (Object.keys(made).length >= 20) await keep();
+    }
+    await keep();
+    const hash = await fingerprint(bytes);
+    return Object.values(this.index.items).find((i) => isPhoto(i) && i.hash === hash) ?? null;
+  }
+
   async addFile({ name, mime, bytes, thumb }, parent) {
     if (bytes.length > MAX_BYTES) throw new Error(`«${name}» بزرگ‌تر از ۲۰ مگابایت است.`);
     const { version, ...sent } = await this.tg.sendDocument(bytes, name);
@@ -134,7 +166,7 @@ export class Vault {
     try {
       // A missing preview must not stop the upload.
       if (thumb) small = await this.tg.sendDocument(thumb, `thumb-${name}.jpg`).then(({ fileId, messageId }) => ({ fileId, messageId }), () => null);
-      return await this.add({ type: 'file', name, mime, parent, size: bytes.length, ...sent, ...(small && { thumb: small }) });
+      return await this.add({ type: 'file', name, mime, parent, size: bytes.length, hash: await fingerprint(bytes), ...sent, ...(small && { thumb: small }) });
     } catch (e) {
       // Delete the upload only if the newest list surely does not point to it.
       const unused = await this.open()

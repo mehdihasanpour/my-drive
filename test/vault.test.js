@@ -189,3 +189,19 @@ test('QR code round trip', () => {
   assert.deepEqual(decodeSetup(jsQR(pixels, side, side).data), setup);
   assert.equal(decodeSetup('https://example.com'), null);
 });
+
+test('a photo with the same content is found, also one saved without a fingerprint', async () => {
+  const fake = fakeTelegram();
+  const vault = vaultOn(fake);
+  await vault.create();
+  const bytes = new Uint8Array([1, 2, 3]);
+  const id = await vault.addFile({ name: 'a.jpg', mime: 'image/jpeg', bytes }, null);
+  assert.equal((await vault.findDuplicate(bytes)).id, id);
+  assert.equal(await vault.findDuplicate(new Uint8Array([3, 2, 1])), null); // same size, other content
+  await vault.update((items) => { delete items[id].hash; }); // as saved by an older version
+  const seen = [];
+  assert.equal((await vaultOn(fake).findDuplicate(bytes, (n, total) => seen.push([n, total]))).id, id);
+  await vault.open();
+  assert.ok(vault.index.items[id].hash);
+  assert.deepEqual(seen, [[1, 1]]);
+});
