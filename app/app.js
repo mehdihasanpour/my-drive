@@ -6,7 +6,7 @@ import { encodeSetup, drawQr, readQr, scanQr } from './qr.js';
 import { makeThumb, thumbUrl, clearThumbs } from './thumbs.js';
 import { SORTS, currentSort, setSort } from './sort.js';
 import { openGallery } from './gallery.js';
-import { $, h, icon, toast, progress, sheet, ask } from './ui.js';
+import { $, h, icon, toast, progress, sheet, ask, jumpTo } from './ui.js';
 
 const LOCK_AFTER_MS = 5 * 60 * 1000;
 let vault = null;
@@ -348,13 +348,34 @@ const photosOnScreen = () => [...$('content').querySelectorAll('li.file[data-id]
 
 function openItem(item) {
   if (item.type === 'folder') return go(item.id);
-  if (item.type === 'note') return editNote(item);
+  if (item.type === 'note') {
+    editNote(item);
+    return startFind($('search').value.trim());
+  }
   if (kind(item) === 'image') return openGallery({ ids: photosOnScreen(), id: item.id, vault, save: saveFile });
   run('در حال دانلود…', async () => {
     const current = vault;
     const bytes = await current.readFile(item.id);
     if (vault === current) saveFile(item.name, item.mime, bytes); // not if locked meanwhile
   });
+}
+
+// Steps through the places of the searched word inside the open note.
+let found = { query: '', n: 0 };
+function showMatch(n) {
+  const match = jumpTo($('noteForm').elements.body, found.query, n);
+  found.n = match?.n ?? 0;
+  $('findCount').textContent = match ? `${num(match.n + 1)} از ${num(match.total)}` : 'پیدا نشد';
+  return match;
+}
+function startFind(query) {
+  found = { query, n: 0 };
+  $('find').hidden = false; // shown first, so the text box already has its final height
+  if (!showMatch(0)) $('find').hidden = true; // the word is only in the title
+}
+for (const [id, step] of [['findPrev', -1], ['findNext', 1]]) {
+  $(id).onpointerdown = (event) => event.preventDefault(); // keeps the phone keyboard as it is
+  $(id).onclick = () => showMatch(found.n + step);
 }
 
 let editing = null;
@@ -364,6 +385,7 @@ function editNote(item, draft) {
   form.elements.name.value = draft?.name ?? item?.name ?? '';
   form.elements.body.value = draft?.body ?? item?.body ?? '';
   $('noteError').textContent = '';
+  $('find').hidden = true;
   $('note').showModal();
 }
 

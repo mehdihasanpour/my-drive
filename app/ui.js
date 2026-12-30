@@ -41,6 +41,28 @@ export function h(tag, props = {}, ...children) {
   return el;
 }
 
+// Selects match number `n` of `query` in a text box and scrolls it to the middle.
+// `n` wraps around. Returns { n, total }, or null when there is no match.
+export function jumpTo(box, query, n = 0) {
+  const full = box.value;
+  const text = full.toLocaleLowerCase(), word = query.toLocaleLowerCase();
+  const found = [];
+  for (let at = word ? text.indexOf(word) : -1; at >= 0; at = text.indexOf(word, at + word.length)) found.push(at);
+  if (!found.length) return null;
+  n = ((n % found.length) + found.length) % found.length;
+  const at = found[n];
+  // Measure the height of the text above the match, using the box itself.
+  box.style.cssText = 'flex: none; height: 0; min-height: 0';
+  box.value = full.slice(0, at);
+  const above = box.scrollHeight;
+  box.value = full;
+  box.style.cssText = '';
+  box.focus({ preventScroll: true });
+  box.setSelectionRange(at, at + query.length);
+  box.scrollTop = above - box.clientHeight / 2;
+  return { n, total: found.length };
+}
+
 let toastTimer;
 export function toast(text, { error = false, sticky = false } = {}) {
   const el = $('toast');

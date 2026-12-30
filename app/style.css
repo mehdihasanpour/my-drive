@@ -124,6 +124,8 @@ menu { display: flex; align-items: center; gap: .5rem; margin: .75rem 0 0; paddi
 .full menu { margin: 0; }
 #noteForm { display: flex; flex-direction: column; height: 100%; }
 #noteForm input { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; font-weight: 700; font-size: 1.1rem; }
+#find { display: flex; align-items: center; gap: .5rem; }
+#findCount { flex: 1; }
 #noteForm textarea { flex: 1; border: 0; resize: none; }
 #preview[open] { display: flex; flex-direction: column; gap: .75rem; }
 #previewName { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
