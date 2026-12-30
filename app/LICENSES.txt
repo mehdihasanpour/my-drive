@@ -1,0 +1,3 @@
+qrcode.js: qrcode-generator by Kazuhiko Arase (MIT)
+jsqr.js: jsQR by cozmo (Apache-2.0)
+font-*.ttf: Vazirmatn by Saber Rastikerdar (SIL OFL 1.1)

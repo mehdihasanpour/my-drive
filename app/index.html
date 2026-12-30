@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.telegram.org; img-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <title>گنجه</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="toast" role="status" hidden><span id="toastText"></span><progress id="progress" max="1" hidden></progress></div>
+
+  <section id="setup" class="welcome" hidden>
+    <img src="icon-192.png" alt="" width="72" height="72">
+    <h1>به گنجه خوش آمدی</h1>
+    <p class="hint">فایل‌ها و یادداشت‌هایت، همیشه همراهت.</p>
+    <label class="button wide" data-icon="qr">اسکن کد QR از دستگاه دیگر<input id="scan" type="file" accept="image/*" capture="environment" hidden></label>
+    <form id="setupForm">
+      <label>توکن ربات <input name="token" type="password" dir="ltr" autocomplete="off" required></label>
+      <label>شناسه‌ی کانال <input name="chatId" dir="ltr" placeholder="-1001234567890" required></label>
+      <label>رمز عبور برنامه (حداقل ۶ نویسه) <input name="password" type="password" minlength="6" autocomplete="new-password" required></label>
+      <label>تکرار رمز عبور <input name="again" type="password" autocomplete="new-password" required></label>
+      <button class="primary">ورود</button>
+    </form>
+  </section>
+
+  <section id="unlock" class="welcome" hidden>
+    <img src="icon-192.png" alt="" width="72" height="72">
+    <h1>گنجه قفل است</h1>
+    <form id="unlockForm">
+      <label>رمز عبور <input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="primary">باز کردن</button>
+    </form>
+    <button id="forget" class="link" type="button">حذف تنظیمات این دستگاه</button>
+  </section>
+
+  <div id="drive" hidden>
+    <header>
+      <div class="bar">
+        <button id="up" class="round" type="button" aria-label="بازگشت" data-icon="back"></button>
+        <h1 id="title"></h1>
+        <button id="menu" class="round" type="button" aria-label="تنظیمات" data-icon="more"></button>
+      </div>
+      <label class="search" data-icon="search"><input id="search" type="search" placeholder="جستجو در همه‌ی فایل‌ها" aria-label="جستجو"></label>
+      <div id="crumbs"></div>
+    </header>
+    <main id="content"></main>
+    <button id="add" class="fab" type="button" aria-label="افزودن" data-icon="plus"></button>
+    <div id="selection" class="selection" hidden>
+      <button id="selectCancel" class="round" type="button" aria-label="لغو انتخاب" data-icon="close"></button>
+      <strong id="count"></strong>
+      <button id="selectAll" type="button">همه</button>
+      <button id="moveSelected" type="button" data-icon="move">انتقال</button>
+      <button id="deleteSelected" class="danger" type="button" data-icon="trash">حذف</button>
+    </div>
+    <input id="camera" type="file" accept="image/*" capture="environment" hidden>
+    <input id="files" type="file" multiple hidden>
+  </div>
+
+  <dialog id="sheet" class="sheet" closedby="any">
+    <h2 id="sheetTitle" dir="auto"></h2>
+    <div id="sheetList"></div>
+    <form method="dialog"><button class="wide">بستن</button></form>
+  </dialog>
+
+  <dialog id="ask">
+    <form id="askForm">
+      <h2 id="askTitle"></h2>
+      <p id="askText" class="hint"></p>
+      <div id="askFields"></div>
+      <menu><button id="askOk" class="primary">تأیید</button><button id="askCancel" type="button">انصراف</button></menu>
+    </form>
+  </dialog>
+
+  <dialog id="note" class="full">
+    <form id="noteForm">
+      <menu><button class="primary">ذخیره</button><button id="noteClose" type="button">بستن</button></menu>
+      <p id="noteError" class="errorText" role="alert"></p>
+      <input name="name" placeholder="عنوان" aria-label="عنوان" dir="auto" required>
+      <textarea name="body" dir="auto" placeholder="بنویس…" aria-label="متن"></textarea>
+    </form>
+  </dialog>
+
+  <dialog id="preview" class="full">
+    <menu><strong id="previewName" dir="auto"></strong><button id="previewSave" type="button" data-icon="download">دانلود</button><button id="previewClose" type="button" data-icon="close">بستن</button></menu>
+    <div id="stage">
+      <p id="previewStatus" class="hint" role="status"></p>
+      <img id="previewImage" alt="" draggable="false">
+    </div>
+    <menu class="pager"><button id="previewPrev" class="round" type="button" aria-label="عکس قبلی">‹</button><span id="previewCount"></span><button id="previewNext" class="round" type="button" aria-label="عکس بعدی">›</button></menu>
+  </dialog>
+
+  <dialog id="qr">
+    <h2>این کد را با دستگاه دیگر اسکن کن</h2>
+    <p class="hint">⚠️ توکن ربات داخل این کد است. آن را به کسی نشان نده و از آن عکس نگه ندار.</p>
+    <canvas id="qrCanvas"></canvas>
+    <menu><button id="qrClose" class="primary" type="button">بستن</button></menu>
+  </dialog>
+
+  <script src="jsqr.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
