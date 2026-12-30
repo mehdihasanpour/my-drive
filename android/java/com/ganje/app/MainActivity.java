@@ -1,14 +1,17 @@
 package com.ganje.app;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -23,6 +26,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -34,11 +38,13 @@ public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final int PICK = 1;
     private static final int SAVE = 2;
+    private static final int CAMERA = 3;
 
     private WebView web;
     private ValueCallback<Uri[]> picker;
-    private Uri photo;
     private byte[] toSave;
+    private Runnable withCamera;
+    private Runnable withoutCamera;
     // Set on the UI thread, read by the page from other threads.
     private volatile List<Uri> shared = new ArrayList<>();
     private volatile String sharedText = "";
@@ -46,7 +52,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        PhotoProvider.clear(this);
         // An old share must not come back when the app is reopened from recents.
         if ((getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) receive(getIntent());
         web = new WebView(this);
@@ -55,6 +60,7 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
+        settings.setMediaPlaybackRequiresUserGesture(false); // the scanner preview
         web.addJavascriptInterface(new Bridge(), "AndroidApp");
         web.setWebViewClient(new LocalFiles());
         web.setWebChromeClient(new Chooser()); // also enables alert, confirm and prompt
@@ -154,34 +160,64 @@ public class MainActivity extends Activity {
         return "application/manifest+json";
     }
 
+    // Runs `yes` when the camera is allowed, asking the user first if needed.
+    private void useCamera(Runnable yes, Runnable no) {
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            yes.run();
+            return;
+        }
+        // Only one question at a time: cancel the older one.
+        if (withoutCamera != null) withoutCamera.run();
+        withCamera = yes;
+        withoutCamera = no;
+        requestPermissions(new String[] { Manifest.permission.CAMERA }, CAMERA);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        if (request != CAMERA || withCamera == null) return;
+        Runnable next = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED ? withCamera : withoutCamera;
+        withCamera = null;
+        withoutCamera = null;
+        next.run();
+    }
+
     private class Chooser extends WebChromeClient {
+        // The QR scanner asks for the camera. Only this app's own page gets it.
+        @Override
+        public void onPermissionRequest(final PermissionRequest request) {
+            final String[] video = { PermissionRequest.RESOURCE_VIDEO_CAPTURE };
+            if (!HOST.equals(request.getOrigin().getHost()) || !Arrays.asList(request.getResources()).contains(video[0])) {
+                request.deny();
+                return;
+            }
+            useCamera(new Runnable() {
+                public void run() { request.grant(video); }
+            }, new Runnable() {
+                public void run() { request.deny(); }
+            });
+        }
+
         @Override
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
             if (picker != null) picker.onReceiveValue(null);
             picker = callback;
-            photo = null;
             try {
-                Intent intent;
-                if (params.isCaptureEnabled()) {
-                    PhotoProvider.clear(MainActivity.this);
-                    photo = PhotoProvider.newPhoto();
-                    intent = new Intent("android.media.action.IMAGE_CAPTURE");
-                    intent.putExtra("output", photo);
-                    intent.setClipData(ClipData.newRawUri("", photo));
-                    intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                } else {
-                    intent = new Intent(Intent.ACTION_GET_CONTENT);
-                    intent.addCategory(Intent.CATEGORY_OPENABLE);
-                    intent.setType("*/*");
-                    intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
-                }
+                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("*/*");
+                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
                 startActivityForResult(intent, PICK);
             } catch (Exception e) {
-                picker.onReceiveValue(null);
-                picker = null;
-                toast("برنامه‌ای برای این کار پیدا نشد.");
+                cancel("برنامه‌ای برای این کار پیدا نشد.");
             }
             return true;
+        }
+
+        private void cancel(String why) {
+            if (picker != null) picker.onReceiveValue(null);
+            picker = null;
+            toast(why);
         }
     }
 
@@ -226,11 +262,6 @@ public class MainActivity extends Activity {
             shared = new ArrayList<>();
             sharedText = "";
         }
-
-        @JavascriptInterface
-        public void clearPhotos() {
-            PhotoProvider.clear(MainActivity.this);
-        }
     }
 
     @Override
@@ -245,7 +276,6 @@ public class MainActivity extends Activity {
     }
 
     private Uri[] picked(Intent data) {
-        if (photo != null) return new Uri[] { photo };
         if (data == null) return null;
         ClipData many = data.getClipData();
         if (many == null) return data.getData() == null ? null : new Uri[] { data.getData() };

@@ -18,12 +18,11 @@
     <img src="icon-192.png" alt="" width="72" height="72">
     <h1>به گنجه خوش آمدی</h1>
     <p class="hint">فایل‌ها و یادداشت‌هایت، همیشه همراهت.</p>
-    <label class="button wide" data-icon="qr">اسکن کد QR از دستگاه دیگر<input id="scan" type="file" accept="image/*" capture="environment" hidden></label>
+    <button id="scanStart" class="wide" type="button" data-icon="qr">اسکن کد QR از دستگاه دیگر</button>
     <form id="setupForm">
       <label>توکن ربات <input name="token" type="password" dir="ltr" autocomplete="off" required></label>
       <label>شناسه‌ی کانال <input name="chatId" dir="ltr" placeholder="-1001234567890" required></label>
       <label>رمز عبور برنامه (حداقل ۶ نویسه) <input name="password" type="password" minlength="6" autocomplete="new-password" required></label>
-      <label>تکرار رمز عبور <input name="again" type="password" autocomplete="new-password" required></label>
       <button class="primary">ورود</button>
     </form>
   </section>
@@ -57,7 +56,6 @@
       <button id="moveSelected" type="button" data-icon="move">انتقال</button>
       <button id="deleteSelected" class="danger" type="button" data-icon="trash">حذف</button>
     </div>
-    <input id="camera" type="file" accept="image/*" capture="environment" hidden>
     <input id="files" type="file" multiple hidden>
   </div>
 
@@ -92,6 +90,13 @@
       <img id="previewImage" alt="" draggable="false">
     </div>
     <menu class="pager"><button id="previewPrev" class="round" type="button" aria-label="عکس قبلی">‹</button><span id="previewCount"></span><button id="previewNext" class="round" type="button" aria-label="عکس بعدی">›</button></menu>
+  </dialog>
+
+  <dialog id="scanner">
+    <h2>دوربین را روی کد بگیر</h2>
+    <p id="scanError" class="errorText" role="alert"></p>
+    <video id="scanVideo" muted playsinline></video>
+    <menu><button id="scanClose" class="primary" type="button">بستن</button><label class="button">انتخاب عکس<input id="scan" type="file" accept="image/*" hidden></label></menu>
   </dialog>
 
   <dialog id="qr">

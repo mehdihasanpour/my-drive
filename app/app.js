@@ -2,7 +2,7 @@ import { API_BASE, FILE_BASE } from './config.js';
 import { Telegram } from './telegram.js';
 import { Vault, MAX_BYTES } from './vault.js';
 import { hasConfig, saveConfig, loadConfig, forgetConfig, saveDraft, loadDraft, clearDraft } from './store.js';
-import { encodeSetup, drawQr, readQr } from './qr.js';
+import { encodeSetup, drawQr, readQr, scanQr } from './qr.js';
 import { makeThumb, thumbUrl, clearThumbs } from './thumbs.js';
 import { SORTS, currentSort, setSort } from './sort.js';
 import { openGallery } from './gallery.js';
@@ -44,9 +44,8 @@ const newVault = ({ token, chatId }, password) => new Vault(new Telegram(token, 
 $('setupForm').onsubmit = (event) => {
   event.preventDefault();
   const form = event.target;
-  const { token, chatId, password, again } = Object.fromEntries(new FormData(form));
+  const { token, chatId, password } = Object.fromEntries(new FormData(form));
   run('در حال اتصال…', async () => {
-    if (password !== again) throw new Error('دو رمز عبور یکسان نیستند.');
     const config = { token: token.trim(), chatId: chatId.trim() };
     const candidate = newVault(config, password);
     if (await candidate.exists()) await candidate.open();
@@ -70,17 +69,46 @@ $('unlockForm').onsubmit = (event) => {
   });
 };
 
+const SCANNED = 'کد خوانده شد. حالا یک رمز عبور برای این دستگاه بگذار.';
+function useSetup(setup) {
+  $('scanner').close();
+  $('setupForm').elements.token.value = setup.token;
+  $('setupForm').elements.chatId.value = setup.chatId;
+  toast(SCANNED);
+}
+
+let scanning; // stops the camera
+$('scanStart').onclick = async () => {
+  scanning?.abort();
+  const { signal } = (scanning = new AbortController());
+  $('scanError').textContent = '';
+  $('scanVideo').hidden = false;
+  $('scanner').showModal();
+  try {
+    const setup = await scanQr($('scanVideo'), signal);
+    if (setup) useSetup(setup);
+  } catch {
+    if (signal.aborted) return;
+    $('scanVideo').hidden = true;
+    $('scanError').textContent = 'دوربین باز نشد. اجازه‌ی دوربین را بده، یا یک عکس از کد انتخاب کن.';
+  }
+};
+$('scanner').onclose = () => scanning?.abort();
+$('scanClose').onclick = () => $('scanner').close();
+// The camera must not stay on in the background.
+document.addEventListener('visibilitychange', () => { if (document.hidden && $('scanner').open) $('scanner').close(); });
+
+// Fallback: read the code from a saved image.
 $('scan').onchange = (event) => {
   const file = event.target.files[0];
   event.target.value = '';
   if (!file) return;
+  $('scanner').close(); // messages are hidden behind an open dialog
   run('در حال خواندن کد…', async () => {
     const setup = await readQr(file);
-    window.AndroidApp?.clearPhotos();
-    if (!setup) throw new Error('کد خوانده نشد. عکس روشن و صاف بگیر.');
-    $('setupForm').elements.token.value = setup.token;
-    $('setupForm').elements.chatId.value = setup.chatId;
-    return 'کد خوانده شد. حالا یک رمز عبور برای این دستگاه بگذار.';
+    if (!setup) throw new Error('کد خوانده نشد. عکس روشن و صاف انتخاب کن.');
+    useSetup(setup);
+    return SCANNED;
   });
 };
 
@@ -411,15 +439,6 @@ $('files').onchange = async (e) => {
   if (files.length) await uploadFiles(files, folder);
 };
 
-$('camera').onchange = async (e) => {
-  const photo = e.target.files[0];
-  e.target.value = '';
-  if (!photo) return;
-  const parent = folder;
-  const named = vault ? await renamed(photo, 'اسم این عکس', `عکس ${day(Date.now())}`, 'با «انصراف» عکس ذخیره نمی‌شود.') : photo;
-  if (named && (await uploadFiles([named], parent))) window.AndroidApp?.clearPhotos();
-};
-
 // Files or text sent from another Android app with "Share".
 let sharing = false;
 window.onShared = async () => {
@@ -460,12 +479,11 @@ window.onShared = async () => {
 
 $('add').onclick = async () => {
   const choice = await sheet('افزودن', [
-    { label: 'گرفتن عکس', value: 'camera', iconName: 'camera' },
     { label: 'انتخاب فایل', value: 'files', iconName: 'upload' },
     { label: 'یادداشت تازه', value: 'note', iconName: 'note' },
     { label: 'پوشه‌ی تازه', value: 'folder', iconName: 'folder' },
   ]);
-  if (choice === 'camera' || choice === 'files') $(choice).click();
+  if (choice === 'files') $(choice).click();
   if (choice === 'note') editNote(null);
   if (choice === 'folder') {
     const answer = await ask({ title: 'پوشه‌ی تازه', fields: [{ name: 'name', label: 'نام پوشه' }], confirm: 'بساز' });
