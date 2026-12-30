@@ -11,7 +11,7 @@
 
 ## دانلود برنامه برای گوشی `Android`
 
-**[⬇️ دانلود ganje.apk](https://github.com/mehdihasanpour/my-drive/raw/main/dist/ganje.apk)** (حدود ۲۶۰ کیلوبایت، `Android 10` یا بالاتر)
+**[⬇️ دانلود ganje.apk](https://github.com/mehdihasanpour/my-drive/releases/latest/download/ganje.apk)** (حدود ۲۶۰ کیلوبایت، `Android 10` یا بالاتر)
 
 این لینک را در مرورگر گوشی باز کن. مراحل نصب در بخش «استفاده روی گوشی» آمده است.
 
@@ -57,7 +57,7 @@ PORT=9000 npm start
 
 **لازم است:** `Android 10` یا بالاتر.
 
-1. فایل [ganje.apk](https://github.com/mehdihasanpour/my-drive/raw/main/dist/ganje.apk) را روی گوشی دانلود کن.
+1. فایل [ganje.apk](https://github.com/mehdihasanpour/my-drive/releases/latest/download/ganje.apk) را روی گوشی دانلود کن.
 2. روی فایل بزن و اجازه‌ی نصب از منبع ناشناس را بده.
 3. اگر `Play Protect` هشدار داد، به این دلیل است که برنامه از فروشگاه نیست.
 4. فیلترشکن را روشن کن. اگر فیلترشکن فهرست برنامه دارد، «گنجه» را داخلش بگذار.
@@ -147,7 +147,13 @@ android/build.sh      # build dist/ganje.apk (needs Docker)
 ```
 
 - ساخت اول به اینترنت نیاز دارد، چون `android.jar` و ابزارهای `Docker` دانلود می‌شوند.
-- بعد از تغییر برنامه، `APK` را دوباره بساز و `dist/ganje.apk` را کامیت کن تا لینک دانلود به‌روز شود.
+- بعد از تغییر برنامه، `APK` را دوباره بساز و نسخه‌ی تازه منتشر کن. لینک دانلود خودش به آخرین نسخه می‌رود:
+
+```bash
+android/build.sh
+gh release create v1.0.1 dist/ganje.apk --title v1.0.1 --notes "..."   # bump the version each time
+```
+
 - اگر روی سیستم دیگری بسازی، کلید تازه ساخته می‌شود و آن `APK` روی نصب قبلی نمی‌نشیند.
 
 - ⚠️ از پوشه‌ی `android/keystore/` پشتیبان بگیر. بدون آن نسخه‌ی تازه روی قبلی نصب نمی‌شود.

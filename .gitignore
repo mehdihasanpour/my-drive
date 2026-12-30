@@ -1,4 +1,3 @@
 android/.cache/
 android/keystore/
-dist/*
-!dist/ganje.apk
+dist/
